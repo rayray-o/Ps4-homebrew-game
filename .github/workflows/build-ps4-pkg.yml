@@ -1,1 +1,25 @@
-
+name: Build PS4 PKG
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang lld python3
+      - name: Fetch OpenOrbis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo OpenOrbis/OpenOrbis-PS4-Toolchain --pattern 'toolchain-llvm-18*' -O tc.tar.gz
+          tar xzf tc.tar.gz -C "$RUNNER_TEMP"
+          echo "OO_PS4_TOOLCHAIN=$RUNNER_TEMP/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+      - run: python3 generate_assets.py
+      - run: make
+      - run: test -s BEAT_BLADE_PS4.pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BEAT_BLADE_PS4
+          path: BEAT_BLADE_PS4.pkg
+          if-no-files-found: error
